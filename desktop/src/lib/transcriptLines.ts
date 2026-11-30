@@ -107,6 +107,26 @@ export interface TranscriptSearchMatch extends TranscriptMatchRange {
 }
 
 const COMBINING_MARKS = /\p{Mn}/gu;
+/**
+ * Where a mark is an accent search can ignore: the Combining Diacritical
+ * Marks blocks (Latin, Greek, Cyrillic accents) and the optional vowel points
+ * of Hebrew and Arabic. Other scripts' marks spell a different letter or word
+ * (Japanese ゛ and ゜ turn は into ば and ぱ, a Thai tone mark turns ขาว
+ * "white" into ข่าว "news"), so they are kept.
+ */
+const ACCENT_MARK = /[̀-ͯ֐-׿؀-ۿ᪰-᫿᷀-᷿︠-︯]/u;
+
+/**
+ * `text` with its accents removed. NFD splits the accents off; NFC then puts
+ * back together what NFD took apart but was not an accent, such as a Korean
+ * syllable (한 must not read as 하 plus ㄴ) or a kana with its voicing mark.
+ */
+function stripAccents(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(COMBINING_MARKS, (mark) => (ACCENT_MARK.test(mark) ? "" : mark))
+    .normalize("NFC");
+}
 
 /**
  * Folds a string to lowercase with diacritics stripped, while tracking the
@@ -123,7 +143,7 @@ function foldWithMap(text: string): { folded: string; starts: number[]; ends: nu
     const codePoint = text.codePointAt(offset)!;
     const width = codePoint > 0xffff ? 2 : 1;
     const raw = text.slice(offset, offset + width);
-    const cleaned = raw.normalize("NFD").replace(COMBINING_MARKS, "").toLowerCase();
+    const cleaned = stripAccents(raw).toLowerCase();
 
     if (cleaned.length === 0) {
       // A standalone combining mark extends the preceding base character's span.
@@ -158,7 +178,7 @@ export function findTranscriptTextMatches(
   const trimmed = query.trim();
   if (!trimmed || !text) return [];
 
-  const needle = trimmed.normalize("NFD").replace(COMBINING_MARKS, "").toLowerCase();
+  const needle = stripAccents(trimmed).toLowerCase();
   if (!needle) return [];
 
   const { folded, starts, ends } = foldWithMap(text);

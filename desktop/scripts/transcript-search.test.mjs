@@ -57,6 +57,34 @@ test("keeps accurate UTF-16 offsets after surrogate-pair emoji", () => {
   );
 });
 
+test("keeps marks that spell a different letter in other scripts", () => {
+  const slices = (text, query) =>
+    findTranscriptTextMatches(text, query).map((r) => text.slice(r.start, r.end));
+
+  // Japanese: the voicing marks make は, ば and ぱ three different kana.
+  assert.deepEqual(slices("ばか と ぱん と はし", "は"), ["は"]);
+  assert.deepEqual(slices("かっこういい", "がっこう"), []);
+
+  // Korean: a syllable is one letter block, so 하 is not part of 한.
+  assert.deepEqual(slices("한국어 하나", "하"), ["하"]);
+
+  // Thai: a tone mark changes the word (ข่าว "news", ขาว "white").
+  assert.deepEqual(slices("ข่าว ขาว", "ขาว"), ["ขาว"]);
+});
+
+test("still ignores Arabic and Hebrew vowel points", () => {
+  const arabic = "كَتَبَ الدرس";
+  assert.deepEqual(
+    findTranscriptTextMatches(arabic, "كتب").map((r) => arabic.slice(r.start, r.end)),
+    ["كَتَبَ"]
+  );
+  const hebrew = "שָׁלוֹם עולם";
+  assert.deepEqual(
+    findTranscriptTextMatches(hebrew, "שלום").map((r) => hebrew.slice(r.start, r.end)),
+    ["שָׁלוֹם"]
+  );
+});
+
 test("returns empty for blank queries, combining-only queries, and no matches", () => {
   assert.deepEqual(findTranscriptTextMatches("Hello world", ""), []);
   assert.deepEqual(findTranscriptTextMatches("Hello world", "   "), []);
